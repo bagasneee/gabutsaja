@@ -5,12 +5,33 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -o AIKodeLokal.zip
+      - name: Ekstrak ZIP
+        shell: bash
+        run: |
+          ls -la
+          zip=$(ls AIKodeLokal*.zip 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$zip" ]; then
+            unzip -o "$zip"
+          elif [ ! -f settings.gradle.kts ]; then
+            echo "::error::ZIP AIKodeLokal tidak ada di repo. Unggah dulu."
+            exit 1
+          fi
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
+        with:
+          distribution: temurin
+          java-version: 17
       - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: "8.13" }
-      - run: gradle assembleDebug
+        with:
+          gradle-version: "8.13"
+      - name: Build
+        shell: bash
+        run: |
+          if ! gradle assembleDebug 2>&1 | tee build.log; then
+            grep -E -A4 '^e: |What went wrong' build.log | head -n 8 |
+              while read -r l; do echo "::error::$l"; done
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
-        with: { name: apk, path: app/build/outputs/apk/debug/*.apk }
-        
+        with:
+          name: apk
+          path: app/build/outputs/apk/debug/*.apk
